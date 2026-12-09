@@ -1377,8 +1377,10 @@ func bootstrap() {
 	}
 	user := env("ADMIN_USER", "admin")
 	pass := os.Getenv("ADMIN_PASSWORD")
+	generated := false
 	if pass == "" {
 		pass = randomToken(12)
+		generated = true
 	}
 	hash, err := hashPassword(pass)
 	if err != nil {
@@ -1388,7 +1390,26 @@ func bootstrap() {
 		log.Fatal("bootstrap insert: ", err)
 	}
 	_, _ = db.Exec("INSERT OR IGNORE INTO settings(key, value) VALUES('theme','light'),('layout','detailed')")
-	log.Printf("BOOTSTRAP admin=%s password=%s", user, pass)
+
+	// Never log the password. This line used to print it in the clear, and
+	// container logs are the first thing any log collector ships off the box -
+	// the same way the seed password reached the public repository history.
+	// When the operator supplied ADMIN_PASSWORD they already know it. When it
+	// was generated they have no other way to learn it, so it goes to a 0600
+	// file beside the database instead of into the log stream.
+	if !generated {
+		log.Printf("BOOTSTRAP admin=%s created from ADMIN_PASSWORD", user)
+	} else {
+		pwFile := filepath.Join(filepath.Dir(dbPath), "admin-password.txt")
+		msg := user + "\t" + pass + "\n"
+		if err := os.WriteFile(pwFile, []byte(msg), 0600); err != nil {
+			log.Printf("BOOTSTRAP admin=%s created with a generated password "+
+				"that could not be written to %s: %v - rotate it now", user, pwFile, err)
+		} else {
+			log.Printf("BOOTSTRAP admin=%s created with a generated password; "+
+				"read it from %s (0600) and delete that file", user, pwFile)
+		}
+	}
 }
 
 // ---------------------------------------------------------------- main

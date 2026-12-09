@@ -427,12 +427,30 @@ def bootstrap():
         if c.execute("SELECT COUNT(*) FROM users").fetchone()[0]:
             return
         user = os.environ.get("ADMIN_USER", "admin")
-        pw = os.environ.get("ADMIN_PASSWORD") or secrets.token_urlsafe(12)
+        supplied = os.environ.get("ADMIN_PASSWORD")
+        pw = supplied or secrets.token_urlsafe(12)
         c.execute("INSERT INTO users(username, pw_hash, role) VALUES(?,?,'admin')",
                   (user, hash_pw(pw)))
         c.executemany("INSERT OR IGNORE INTO settings(key, value) VALUES(?,?)",
                       [("theme", "light"), ("layout", "detailed")])
-        print("BOOTSTRAP admin=%s password=%s" % (user, pw), flush=True)
+        # Never print the password: container logs get shipped off the box, and
+        # that is how the seed password ended up in the public repository.
+        # A generated one goes to a 0600 file beside the database instead.
+        if supplied:
+            print("BOOTSTRAP admin=%s created from ADMIN_PASSWORD" % user, flush=True)
+        else:
+            pwfile = os.path.join(os.path.dirname(os.environ.get("NETDB", "/data/net.db")),
+                                  "admin-password.txt")
+            try:
+                fd = os.open(pwfile, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "w") as fh:
+                    fh.write("%s\t%s\n" % (user, pw))
+                print("BOOTSTRAP admin=%s created with a generated password; read it "
+                      "from %s (0600) and delete that file" % (user, pwfile), flush=True)
+            except OSError as exc:
+                print("BOOTSTRAP admin=%s created with a generated password that could "
+                      "not be written to %s (%s) - rotate it now" % (user, pwfile, exc),
+                      flush=True)
 
 
 @app.on_event("startup")
