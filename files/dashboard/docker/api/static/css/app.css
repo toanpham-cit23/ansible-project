@@ -7,7 +7,10 @@
 [data-theme="light"] {
   --bg: #f4f5f7; --panel: #ffffff; --panel2: #f7f8fa; --line: #e2e5e9;
   --ink: #1f2328; --muted: #5b6169; --accent: #185fa5;
-  --ok: #1e7b34; --warn: #b8860b; --err: #b3261e;
+  /* #b8860b (darkgoldenrod) measured 3.25:1 on white - fine for a stroke,
+     unreadable as 12 px warning text. #8a6508 is 5.3:1 and is already the
+     colour the light-theme warning chips use, so the two now agree. */
+  --ok: #1e7b34; --warn: #8a6508; --err: #b3261e;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; }
@@ -18,6 +21,22 @@ body {
 .muted { color: var(--muted); }
 .err { color: var(--err); }
 [hidden] { display: none !important; }
+
+/* Links inside prose. Without this rule they fell back to the browser default
+   #0000EE, which on --bg is a 1.99:1 contrast ratio - measured, not guessed:
+   "Monitor" and "Leases" in the dashboard footnote were effectively invisible
+   on the dark theme. The sidebar and the tunnel link set their own colours,
+   so this only covers the ones that had none. */
+#view a, .login-card a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+#view a:hover, .login-card a:hover { color: var(--ink); }
+/* A link that is styled as a control (buttons, actions) must not inherit the
+   underline above. */
+#view a.act, #view a.btn { text-decoration: none; }
 
 .login-body { display: grid; place-items: center; min-height: 100vh; }
 .login-card { width: 360px; padding: 30px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
@@ -85,6 +104,30 @@ body {
 .panel.err { background: var(--err); border-color: var(--err); }
 .panel.err .p-title, .panel.err .p-big { color: #fff; }
 
+/* A solid red slab holding a 34 px number is loud to the point of being hard
+   to read, and it shouts as loudly for 3 down of 10 as for 3 down of 3. Keep
+   the alarm semantics - red border, red number, red rail - on a tinted
+   surface, so the figure stays legible and the card no longer dominates the
+   whole page. */
+.stat-grid .panel.err,
+.stat-grid .panel.ok {
+  background: color-mix(in srgb, var(--err) 12%, var(--panel));
+  border-color: color-mix(in srgb, var(--err) 55%, var(--line));
+  box-shadow: inset 3px 0 0 var(--err);
+}
+.stat-grid .panel.err .p-title { color: var(--err); }
+.stat-grid .panel.err .p-big { color: var(--err); }
+.stat-grid .panel.ok {
+  background: color-mix(in srgb, var(--ok) 10%, var(--panel));
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.stat-grid .panel.ok .p-title { color: var(--ok); }
+.stat-grid .panel.ok .p-big { color: var(--ok); }
+/* A card that is all-zero should read as "nothing to see", not as a warning. */
+.stat-grid .panel.ok.quiet { background: var(--panel); border-color: var(--line); box-shadow: none; }
+.stat-grid .panel.ok.quiet .p-big { color: var(--ink); }
+
 .gauge { display: block; width: 100%; max-width: 220px; margin: 0 auto; }
 .gauge .track { fill: none; stroke: var(--line); stroke-width: 11; }
 .gauge .val { fill: none; stroke-width: 11; transition: stroke-dasharray 240ms ease; }
@@ -138,6 +181,27 @@ input, select {
   border-radius: 3px; color: var(--ink); font-size: 14px; font-family: inherit;
 }
 input:focus, select:focus { outline: none; border-color: var(--accent); }
+/* Keyboard focus was invisible: inputs only recoloured their border and
+   buttons had no indicator at all, so tabbing through the toolbar gave no
+   feedback about where you were. :focus-visible keeps that off mouse clicks.
+   Two rings (light + accent) so it stays visible on both themes and on the
+   coloured .panel.ok / .panel.err cards. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+/* The sidebar sits on --panel, where an accent ring alone is low contrast. */
+.side a:focus-visible, .side button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--panel2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  a, button, input, select, .panel, .dev-card, tr {
+    transition: background-color 90ms ease, border-color 90ms ease, color 90ms ease;
+  }
+}
 input.dirty { border-color: var(--accent); }
 button.act { padding: 7px 13px; background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 3px; cursor: pointer; font-size: 13.5px; }
 button.act:hover { border-color: var(--accent); color: var(--accent); }
@@ -154,6 +218,21 @@ button.act.danger { color: #fff; background: var(--err); border-color: var(--err
 button.act.danger:hover { background: var(--err); filter: brightness(1.1); }
 button.act.danger:disabled { opacity: .45; filter: none; cursor: not-allowed; }
 button.act:disabled { opacity: .45; cursor: default; }
+
+/* A white label needs a 4.5:1 backdrop to be readable at 13.5 px. The dark
+   theme's bright accent measured 3.03:1 and its bright red 3.57:1, so both
+   fills are deepened to 78% of themselves - 4.7:1 and 5.5:1 - without moving
+   the hue. The light theme's accent (#185fa5) and red (#b3261e) already
+   measure 6.5:1, so they are left alone. */
+[data-theme="dark"] button.act.primary,
+[data-theme="dark"] .login-card button {
+  background: color-mix(in srgb, var(--accent) 78%, #000);
+  border-color: color-mix(in srgb, var(--accent) 78%, #000);
+}
+[data-theme="dark"] button.act.danger {
+  background: color-mix(in srgb, var(--err) 78%, #000);
+  border-color: color-mix(in srgb, var(--err) 78%, #000);
+}
 tr.cut td { background: rgba(242, 73, 92, .05); }
 tr.cut td:first-child { box-shadow: inset 3px 0 0 var(--err); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 16px; }
@@ -216,8 +295,11 @@ tr.cut td:first-child { box-shadow: inset 3px 0 0 var(--err); }
 [data-theme="light"] { --topo-line: #5b6169; }
 .topo-link { stroke: var(--topo-line); }
 
-.panel.ok { background: #fbe8a6; border-color: #e8d173; }
-.panel.ok .p-title, .panel.ok .p-big { color: #4a3c00; }
+/* The old override here painted `.panel.ok` amber (#fbe8a6) because the base
+   rule filled it with --ok and then wrote #0b2e0b text on top: on the light
+   theme --ok is #1e7b34, so the number was dark-on-dark. The tinted
+   .stat-grid rules above replace both the fill and that workaround, and give
+   each theme a readable pair. */
 
 button.act.on {
   border-color: var(--accent); color: var(--accent);
@@ -559,8 +641,28 @@ input.lease-name:focus { border-style: solid; border-color: var(--accent); outli
 .sb-tg:hover { background: var(--panel2); }
 
 .op-grid { display: grid; gap: 9px; grid-template-columns: repeat(auto-fit, minmax(268px, 1fr)); }
+/* Four 278 px cards put the Node telemetry table (307 px) inside a 251 px
+   content box: the Uptime column was clipped and the card grew a scrollbar.
+   Two columns give every card ~566 px, which fits the table and also stops
+   long values breaking mid-word ("ansiblelabcsn340.duckd" / "ns.org"). */
+@media (min-width: 1100px) {
+  .op-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .panel.op { padding: 11px 13px; }
 .op .p-title { margin-bottom: 8px; }
+/* The stat cards centre their title over a centred number, so `text-align:
+   center` is right there. The operations cards do not: every row below is a
+   label/value pair starting at the left edge, and a centred heading over
+   left-aligned rows reads as a misalignment. */
+.panel.op .p-title {
+  text-align: left;
+  font-size: 11.5px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 9px;
+}
 .op-kv { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0;
   font-size: 12.5px; border-bottom: 1px dashed var(--line);
   /* Labels and values sit on the same baseline even when the value wraps. */
@@ -590,6 +692,11 @@ input.lease-name:focus { border-style: solid; border-color: var(--accent); outli
 .op-table th { text-align: left; color: var(--muted); font-weight: 500; padding: 3px 5px;
   white-space: nowrap; }
 .op-table td { padding: 3px 5px; border-top: 1px solid var(--line); white-space: nowrap; }
+/* Proportional digits make 4% / 40% / 555 ms jump around between rows, which
+   defeats the point of a telemetry table: the columns stop being comparable at
+   a glance. Tabular figures give every digit the same advance. */
+.op-table, .log-table, .mono, .p-big, .gauge .num, .feed-row .mono,
+.lease-table, .cmp-table, table { font-variant-numeric: tabular-nums; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
   background: var(--muted); margin-right: 5px; vertical-align: middle; }
 .dot.ok { background: var(--ok); }
@@ -602,7 +709,7 @@ input.lease-name:focus { border-style: solid; border-color: var(--accent); outli
 .feed-row.high, .feed-row.disaster, .feed-row.critical { color: var(--err); }
 .feed-row.warning, .feed-row.average { color: var(--warn); }
 
-.ssh-chip { font-size: 10.5px; padding: 1px 6px; border-radius: 8px;
+.ssh-chip { font-size: 11.5px; padding: 1px 6px; border-radius: 8px;
   border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .ssh-chip.ok { color: var(--ok); border-color: var(--ok); }
 .ssh-chip.err { color: var(--err); border-color: var(--err); }
@@ -678,7 +785,7 @@ input.lease-name:focus { border-style: solid; border-color: var(--accent); outli
 .cmp-rule.bad { border-color: color-mix(in srgb, var(--err) 40%, var(--line)); }
 
 .cmp-chg { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 8px;
-  font-size: 10.5px; letter-spacing: .02em; color: var(--warn);
+  font-size: 11px; letter-spacing: .02em; color: var(--warn);
   border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); }
 
 /* ---- v10: device-aware layout (phone vs PC) -----------------------------
@@ -693,12 +800,14 @@ html.device-phone .topbar,
 html.device-phone .side {
   position: sticky; top: 0; z-index: 20;
 }
-html.device-phone .side {
-  width: 100%; height: auto; max-height: 44px; overflow-x: auto;
-  overflow-y: hidden; display: flex; flex-direction: row; align-items: center;
-  white-space: nowrap; -webkit-overflow-scrolling: touch;
-}
-html.device-phone .side a,
+/* No `max-height` here. The header is TWO rows now (brand + log out, then the
+   nav), so a 44 px cap with `overflow-y: hidden` clipped the nav row away
+   completely - the menu was invisible on a phone while the media-query path,
+   which never had the cap, rendered it fine. That divergence is why the two
+   code paths had to be merged: see the `max-width: 920px` block. */
+/* Nav links are NOT pinned here any more: the phone shell in the
+   `max-width: 920px` block makes them share the row evenly. Only the log-out
+   button stays fixed-width, because it sits on the brand row, not the nav. */
 html.device-phone .side button { flex: 0 0 auto; }
 html.device-phone .side .brand { flex: 0 0 auto; margin-right: 8px; }
 
@@ -724,6 +833,25 @@ html.device-phone .stat-grid .panel { grid-column: auto !important; }
    off-screen and unreachable. The scroll box has to be an ancestor, so the
    markup wraps the log table in .table-scroll and that is what scrolls. */
 .table-scroll { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Sticky headers for the long tables (logs: 193 rows, leases: 30, discovery:
+   30). Scrolling past the header meant losing the column names and counting
+   columns by eye. `position: sticky` on a th only works when the nearest
+   scroll ancestor is the page - which it is on desktop - so this is scoped to
+   the two tables that are long enough to need it, and left alone inside the
+   short .op-table cards where a sticky header would look like a bug. */
+@media (min-width: 821px) {
+  .log-table thead th,
+  .table-scroll > table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    /* The row background is transparent, so a sticky header would show the
+       rows sliding underneath it. */
+    background: var(--panel);
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
+}
 
 html.device-phone .op-table-wrap,
 html.device-phone .table-wrap,
@@ -866,104 +994,115 @@ html.device-phone .chart { height: 150px !important; }
 /* Sidebar became a horizontal strip; the content must start below it. */
 html.device-phone .main { padding: 9px 9px 40px; }
 
-/* Same guarantees without the JS class, for narrow screens. */
-@media (max-width: 820px) {
+/* Same guarantees without the JS class, for narrow screens.
+   The breakpoint is 920 px, not 820, because `html.device-pc .shell` has a
+   900 px min-width: a 900 px window only has 885 px of content box once the
+   scrollbar is taken, so every width in 821-915 drew a horizontal scrollbar
+   across the whole page. 920 is the first round number that clears it. */
+@media (max-width: 920px) {
   .grid3, .grid, .op-grid, .cmp-wrap { grid-template-columns: 1fr !important; }
   .dev-grid { grid-template-columns: 1fr !important; }
   .stat-grid { grid-template-columns: 1fr !important; }
   .stat-grid .panel { grid-column: auto !important; }
   .shell { min-width: 0 !important; flex-direction: column; }
   .side {
-    width: 100%; max-width: 100%; height: 44px; max-height: 44px;
-    border-right: 0; border-bottom: 1px solid var(--line); overflow: hidden;
-    /* The strip itself must be a ROW. Leaving it column with a 44 px height
+    width: 100%; max-width: 100%;
+    /* Two rows: brand + log out, then a full-width nav. The single 44 px
+       strip hid eight of the nine views behind an invisible horizontal
+       scroll. */
+    height: auto; max-height: none;
+    border-right: 0; border-bottom: 1px solid var(--line);
+    overflow: visible;
+    /* The strip itself must be a ROW. Leaving it column with a fixed height
        pushed the nav to height 0, so the menu vanished on a phone. */
-    flex-direction: row; align-items: center;
+    flex-direction: row; align-items: center; flex-wrap: wrap;
   }
-  .side .brand { padding: 0 10px 0 12px; font-size: 13px; flex: 0 0 auto; }
+  .side .brand { order: 1; padding: 0 10px 0 12px; font-size: 13px; flex: 0 0 auto; }
+  /* The 26 px desktop mark makes the brand row taller than the 42 px nav row
+     it sits above. */
+  .side .brand .ic.logo { width: 20px; height: 20px; }
+  .side .logout { order: 2; margin-left: auto; }
   .side nav {
-    flex: 1 1 auto; min-width: 0; min-height: 0;
+    order: 3;
+    flex: 1 1 100%; width: 100%; min-width: 0; min-height: 0;
     flex-direction: row; align-items: center;
-    gap: 2px; padding: 0 4px; overflow-x: auto; overflow-y: hidden;
+    gap: 2px; padding: 0 4px 3px;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none;
   }
-  .side nav a, .side .logout, .side button { width: auto; flex: 0 0 auto; }
+  .side nav::-webkit-scrollbar { display: none; }
+  .side .logout, .side button { width: auto; flex: 0 0 auto; }
+
+  /* Icon-only. Nine labelled items need about 990 px; a 390 px screen showed
+     two and a half of them and hid the other six behind a scroll with no
+     affordance at all. Nine icon buttons share the row instead. The label is
+     clipped, not removed, so the accessible name survives for screen readers,
+     and the `title` on each link gives a tooltip on a narrow desktop window.
+     The height is pinned because a link carries the base `padding: 9px 11px`
+     on a 14.5 px line box (47 px measured), which overflows the bar and gets
+     shaved off by `overflow: hidden`. */
+  .side nav a {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    height: 42px;
+  }
+  .side nav a .lbl {
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0; border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .side nav a.active .ic { color: var(--accent); }
+  .side .logout { margin: 0 4px; padding: 0 10px; height: 44px; }
+  /* The "Audit" divider is a text label; with no room for text it becomes a
+     hairline so the two groups stay visually distinct. */
+  .side nav .nav-sep {
+    flex: 0 0 auto;
+    width: 1px; height: 22px;
+    margin: 0 4px; padding: 0;
+    border-top: 0; border-left: 1px solid var(--line);
+    font-size: 0; overflow: hidden;
+  }
   .side .toggle { display: none; }
   .main { flex: 1 1 auto; width: 100%; min-width: 0; padding: 9px 9px 40px; }
   .top { flex-wrap: wrap; gap: 8px; }
   .ranges { width: 100%; }
   #view td, #view th { overflow-wrap: normal; word-break: normal; }
   .op-table-wrap, .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* The device-phone block gives bare `.panel > table` its own scroll box, but
+     this media query did not - so a narrow DESKTOP window (no coarse pointer,
+     hence device-pc) had no scroller at all and the monitoring table pushed
+     the document to 608 px wide on a 390 px viewport. Same rule, both paths. */
+  .panel > table,
+  .section > table {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
-/* ---- v13: the phone shell is a COLUMN, not a row -----------------------
-   THE bug behind "chữ rớt dòng" on every view. v10 rebuilt the sidebar as a
-   horizontal strip with `width: 100%`, but `.shell` kept `display: flex` in
-   its default ROW direction. A 100%-wide first child of a row flex container
-   consumes the whole line, so `.main` was squeezed down to its own padding
-   floor (9 px + 9 px = 18 px measured live) and every heading wrapped one
-   character per line — "19 online of 23 addresses known" rendered as a
-   9 px wide, 484 px tall column. The sidebar is a header bar now; the shell
-   must stack, and `.main` must be allowed to be full width.
+/* ---- the phone shell lives in the `max-width: 920px` block ---------------
+   It used to be duplicated here under `html.device-phone`. The two copies
+   drifted: the class copy got the icon-only nav and the media-query copy did
+   not, so a narrow DESKTOP window (device-pc, because the pointer is fine)
+   still rendered nine labelled items pushed off the right edge. `boot.js`
+   classifies by width alone now, which makes the class and the media query
+   the same condition - so there is one implementation, and it is the one
+   that survives with JavaScript disabled.
 
-   `.side nav` also stayed `flex-direction: column` inside the new 44 px
-   strip, so the links stacked vertically and were clipped by `overflow-y:
-   hidden`. It has to become a row as well. */
+   The layout itself is a COLUMN shell with a two-row header. v10 built the
+   sidebar as a horizontal strip but left `.shell` as `display: flex` in its
+   default row direction, so a 100%-wide first child ate the line and `.main`
+   collapsed to its 18 px padding floor - every heading wrapped one character
+   per line. Do not reintroduce `flex-direction: row` on `.shell`. */
 
-html.device-phone .shell {
-  flex-direction: column;
-  width: 100%;
-  min-width: 0;
-}
-
-html.device-phone .side {
-  flex: 0 0 auto;
-  width: 100%; max-width: 100%;
-  height: 44px; max-height: 44px;
-  border-right: 0; border-bottom: 1px solid var(--line);
-  overflow: hidden;          /* only the nav scrolls, never the whole bar */
-  /* Row, not column: with the base `flex-direction: column` and a fixed
-     44 px height, the nav was compressed to height 0 and the menu vanished. */
-  flex-direction: row;
-  align-items: center;
-}
-
-/* The base `.brand` padding (18px 18px 12px) makes the bar 56 px tall on its
-   own and pushes the strip past its 44 px cap. */
-html.device-phone .side .brand {
-  padding: 0 10px 0 12px;
-  margin-right: 4px;
-  font-size: 13px;
-}
-html.device-phone .side .brand .ic.logo { width: 20px; height: 20px; }
-
-/* The nav is the part that scrolls sideways; brand and logout stay pinned. */
-html.device-phone .side nav {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: row;
-  align-items: center;
-  gap: 2px;
-  padding: 0 4px;
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-
-/* `width: 100%` on a nav link would make every item a full-width block in a
-   horizontal strip, so the strip would scroll one item per screen. */
-html.device-phone .side nav a,
-html.device-phone .side .logout,
-html.device-phone .side button {
-  width: auto;
-  flex: 0 0 auto;
-}
-html.device-phone .side .logout {
-  margin: 0 4px;
-  padding: 0 10px;
-}
-
-/* Collapsing is meaningless once the sidebar is a header bar. */
-html.device-phone .side .toggle { display: none; }
 
 html.device-phone .main {
   flex: 1 1 auto;

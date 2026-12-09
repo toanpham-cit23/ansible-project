@@ -11,18 +11,25 @@
   } catch (e) {
     coarse = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
   }
-  var wide = window.innerWidth > 820;
-  var phone = coarse && !wide;
-  if (wide) phone = false;      // a wide viewport always gets the desktop shell
+  /* The shell follows the WIDTH, not the pointer.
+     It used to be `coarse && !wide`, while the resize handler below has always
+     been width-only. The two disagreed: a 390 px window loaded fresh got
+     device-pc, the same window reached by shrinking got device-phone. The
+     device-pc branch then missed every phone rule - the Node telemetry table
+     had no scroll box and pushed the document to 608 px wide, and the sidebar
+     strip clipped its own 53 px of content into a 44 px bar.
+     Pointer type still matters, but only for `data-input` (hover and tap
+     affordances), never for layout. */
+  var phone = window.innerWidth <= 920;
   document.documentElement.classList.add(phone ? 'device-phone' : 'device-pc');
-  document.documentElement.dataset.input = phone ? 'touch' : 'pointer';
-  window.__labIsPhone = function () { return window.innerWidth <= 820; };
-  /* Rotating a phone or dragging a desktop window across the 820 px line must
+  document.documentElement.dataset.input = coarse ? 'touch' : 'pointer';
+  window.__labIsPhone = function () { return window.innerWidth <= 920; };
+  /* Rotating a phone or dragging a desktop window across the 920 px line must
      re-classify, otherwise the page keeps a layout that no longer matches the
      viewport it is in. */
   var last = phone;
   window.addEventListener('resize', function () {
-    var now = window.innerWidth <= 820;
+    var now = window.innerWidth <= 920;
     if (now === last) return;
     last = now;
     var root = document.documentElement;

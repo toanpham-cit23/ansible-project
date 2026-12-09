@@ -158,16 +158,31 @@ def css_layout_problems(css):
     out = []
 
     sidebar_full = ".side {width: 100%; max-width: 100%;" in flat
-    # Any `html.device-phone .shell { ... }` rule may supply the column
-    # direction; earlier ones (v10) only set min-width, so scan them all.
+    # Any `.shell { ... }` rule may supply the column direction. This used to
+    # only scan `html.device-phone .shell`, which missed the phone shell once
+    # it moved into the `max-width: 920px` media query - the invariant held,
+    # but the guard reported a false positive and blocked the commit.
     shell_column = any(
         "flex-direction: column" in body[:200]
-        for body in flat.split("html.device-phone .shell {")[1:]
+        for body in flat.split(".shell {")[1:]
     )
     if sidebar_full and not shell_column:
         out.append(("files/dashboard/docker/api/static/css/app.css",
                     "phone sidebar is full width but .shell is not a column - "
                     "<main> collapses to its padding"))
+
+    # A wrapping two-row header must not also be capped. A leftover
+    # `max-height: 44px` from the old single-strip design, with `overflow-y:
+    # hidden`, clipped the entire nav row away: the menu was simply absent on
+    # a phone while the media-query path (no cap) rendered it.
+    if "flex-wrap: wrap" in flat:
+        # `max-height: none` is the fix, not the bug - only a real length
+        # (a digit) counts as a cap.
+        capped = re.search(r"\.side \{[^}]*max-height:\s*(?!none)[0-9]", flat)
+        if capped:
+            out.append(("files/dashboard/docker/api/static/css/app.css",
+                        "phone .side wraps to two rows but still carries a "
+                        "max-height - the nav row gets clipped away"))
 
     strip_fixed = "height: 44px; max-height: 44px;" in flat
     # Likewise: any rule with the fixed strip height may set the row direction.

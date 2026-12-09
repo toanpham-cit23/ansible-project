@@ -1825,7 +1825,7 @@ const views = {
     const devices = `
       <div class="stat-grid">
         <div class="panel"><div class="p-title" title="Routers, switches and the controller">Infrastructure</div><div class="p-big">${devs.length}</div></div>
-        <div class="panel ${down ? 'err' : 'ok'}"><div class="p-title">Unavailable</div><div class="p-big">${down}</div></div>
+        <div class="panel ${down ? 'err' : 'ok quiet'}"><div class="p-title">Unavailable</div><div class="p-big">${down}</div></div>
         ${blind ? `<div class="panel warn"><div class="p-title" title="Answers ICMP but not SNMP: the device is up, we just have no health data">Reachable, unmonitored</div><div class="p-big">${blind}</div></div>` : ''}
       </div>
       <div class="dev-grid">${cards}</div>
