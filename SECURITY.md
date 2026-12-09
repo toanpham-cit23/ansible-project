@@ -14,6 +14,13 @@ they remain readable in the git history and in any existing fork.
 | Router SSH password for `r1`, `r2`, `r3` (user `root`) | `hosts.ini`, commit `eb7f929` | 2026-10-16 |
 | Seeded device passwords `r1`, `r2`, `r3`, `alpinelinux` | `files/dashboard/setup.sh`, commit `5aa5b71` | 2026-10-28 |
 | SNMP community string `public` | `playbooks/04_snmp.yml` | 2026-10-16 |
+| Simulator SSH password `lab12345` | `playbooks/22_testnet.yml`, `files/sim/*` | 2026-10-28 |
+
+The last row was found on 2026-12-10 while rotating the others, by hashing the
+password stored for each device in the dashboard database and searching every
+git object for a token with the same hash. It had been in the tree the whole
+time and was not in this table. The same technique is the quickest way to
+answer "is this stored credential already public" for any future value.
 
 `hosts.ini` was removed from tracking in `6394969` and is now gitignored.
 `hosts.ini.example` is the committed template; it carries `CHANGE_ME` and
@@ -28,18 +35,32 @@ world-readable regardless of untracking.
 Rotation is the only remediation that matters, and it happens outside this
 repository:
 
-- [x] **`root` SSH password on r1, r2, r3 — mitigated.** Password
-      authentication is disabled on **all three** routers: `.11`, `.12` and
-      `.13` each offer only `publickey, keyboard-interactive`, so the leaked
-      value cannot be used to log in anywhere.
-      Disabling password auth is a *control*, not a rotation: the leaked string
-      is still the account's password, and it becomes usable again the moment
-      password auth is re-enabled on any host.
-- [ ] Change the seeded dashboard device passwords, or re-run `setup.sh`
-      with `DEV_PW_1`, `DEV_PW_2`, `DEV_PW_3` and `DEV_PW_10` set.
-- [ ] Change the SNMP community string and pass it with
-      `-e snmp_community=...`, or use SNMPv3 with auth and priv. The default
-      `'public'` is still the fallback in `playbooks/04_snmp.yml:79`.
+- [x] **`root` SSH password on r1, r2, r3 — rotated 2026-12-10.** Each router
+      now has its own 24-character random password, changed on the device and
+      in the dashboard database together (`password_enc` feeds the SSH session
+      feature, so the two must not disagree). Verified by logging in with the
+      new value and confirming the old one is refused on all three.
+- [ ] **The seven simulator hosts still carry `lab12345`.** Not rotated, on
+      purpose. Their containers sit on a macvlan that is already unreachable
+      from both the controller and the API, so the credential cannot be
+      exercised; recreating them means re-running `simctl.py up`, which
+      reinstalls the host macvlan shim — not something to do to a working
+      controller for hosts nothing can reach. When that network is repaired:
+      `SIM_DEV_PASS=... DEV_PASS=... SNMP_COMMUNITY=... simctl.py up` and
+      `testnet.sh up`, then set the same values through the dashboard API.
+      Both scripts now refuse to start without them.
+- [x] **SNMP community — rotated 2026-12-10.** `public` now times out on `.11`,
+      `.12` and `.13` and the new community answers, checked from the
+      controller and from each router. The community is stored per device in
+      the database (`snmp_community_enc`) for the three routers.
+- [x] **No credential has a default in the code any more.** The leaked values
+      were durable because they were *fallbacks*: `default('public')` in
+      `04_snmp.yml`, `decrypt(...) or "public"` in `poller.py`, and
+      `ROOT_PW`/`DEV_PASS`/`SIM_DEV_PASS` literals in the simulator stack.
+      A run that forgot the variable therefore deployed the published value and
+      nothing complained. All of them are now required variables that fail
+      loudly. The poller reports a device with no stored community as
+      "reachable, unmonitored" instead of guessing.
 - [x] **Rotated 2026-12-10 — dashboard `ADMIN_PASSWORD`, and the controller's
       `admin` OS password (the same string).** Two things made this less
       trivial than editing `.env`:
@@ -60,6 +81,27 @@ repository:
       see the open item below.
 
 Until those are done, the remaining credentials in the history are live.
+
+### Correction to the 2026-11-18 audit
+
+That audit recorded password authentication as **disabled on all three
+routers**, and marked the router password mitigated on that basis. On
+2026-12-10 that was measured and found to be false: `r1` offered
+`publickey,password,keyboard-interactive`, and the leaked two-character
+password logged in as `root` on `.11`, `.12` and `.13` without complaint.
+
+So the credential was live for the entire period it was documented as
+mitigated, and the checkbox had been recording an intention rather than a
+fact. Two things follow: the password has now actually been rotated, and
+`PasswordAuthentication` is still **enabled** on all three routers. It is left
+enabled deliberately — Ansible reaches them with the key at
+`/root/.ssh/id_labops`, so password auth is only a manual-recovery path, and
+turning it off from a remote session risks a lockout that a rotation does not.
+If the routers have console access, disabling it is the better end state.
+
+The general lesson, which is why this is written down: a control that is
+recorded as applied but never re-measured is indistinguishable from no control
+at all.
 
 ### Audit performed 2026-11-18
 
