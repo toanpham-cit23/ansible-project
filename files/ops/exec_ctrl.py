@@ -38,7 +38,9 @@ HOST = os.environ.get("LAB_SSH_HOST", "192.168.23.10")
 PORT = int(os.environ.get("LAB_SSH_PORT", "22"))
 USER = os.environ.get("LAB_SSH_USER", "admin")
 # No default. This repository is public, so a working password must never be
-# committed here - the same mistake as the `labadmin` leak in 0633488.
+# committed here - the same mistake as the admin-password leak in 0633488.
+# (That value and the controller's `admin` password were both rotated on
+# 2026-12-10; see SECURITY.md. Naming them again would only re-publish them.)
 PASS = os.environ.get("LAB_SSH_PASS")
 TIMEOUT = int(os.environ.get("LAB_SSH_TIMEOUT", "300"))
 

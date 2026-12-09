@@ -40,7 +40,24 @@ repository:
 - [ ] Change the SNMP community string and pass it with
       `-e snmp_community=...`, or use SNMPv3 with auth and priv. The default
       `'public'` is still the fallback in `playbooks/04_snmp.yml:79`.
-- [ ] Rotate `ADMIN_PASSWORD` in the dashboard `.env`.
+- [x] **Rotated 2026-12-10 — dashboard `ADMIN_PASSWORD`, and the controller's
+      `admin` OS password (the same string).** Two things made this less
+      trivial than editing `.env`:
+      * `ADMIN_PASSWORD` in `/root/lab/.env` is only the **bootstrap seed**.
+        `bootstrap()` returns early once `users` has a row, so the live
+        credential is a scrypt hash in SQLite and changing `.env` does nothing
+        to an existing install. Rotation went through
+        `POST /api/account/password`, which verifies the old password — so the
+        request succeeding is itself the proof the new one took. `.env` was
+        then updated so a fresh deploy cannot resurrect the old value.
+      * The controller's `admin` password was rotated with `chpasswd`, after
+        staging a temporary `authorized_keys` entry so a failed change could
+        not lock the box out. That entry was removed and key auth confirmed
+        closed again.
+      Both were verified by logging in with the new value and confirming the
+      old one now returns 401 / `Authentication failed`.
+      **This does not cover the seeded *device* passwords** in the row above —
+      see the open item below.
 
 Until those are done, the remaining credentials in the history are live.
 

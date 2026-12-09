@@ -427,7 +427,7 @@ Given §8.2, that untested hop is precisely the one most likely to fail. It is a
 |---|---|
 | `docker compose up -d --build api` (step 4 of the documented workflow) | No Docker on this machine. The API's read side was already correct and was not modified. |
 | `--native` against r2 and r3 | Verified against r1 only. The collector is host-agnostic; this is coverage, not a known defect. |
-| Ansible collection path on the Controller | The controller's `alpinelinux` password no longer authenticates (VM likely rebuilt), so `install_alpine.sh` could not be run end-to-end. Both shell scripts pass `sh -n` syntax checks. |
+| Ansible collection path on the Controller | The controller's admin password was rotated on 2026-12-10 and the copy held at the time of this audit no longer authenticates, so `install_alpine.sh` could not be run end-to-end. Both shell scripts pass `sh -n` syntax checks. |
 | `make -C compliance/go …` targets | No `make` on this Windows machine; the same `go build` / `go test` commands were run directly (see §6.5). |
 | **Re-running the audit against the live lab on 2026-11-18** | The routers still answer on their management IPs (`192.168.23.11` responds to ping, port 22 is open), but SSH now rejects **both** the stored passwords and key auth: `no supported methods remain` with a password, `Permission denied (publickey,keyboard-interactive)` with the key. The re-verification therefore ran against the captured r1 snapshot embedded in the tests, not against the device. The snapshot is the same bytes the native collector returned when auth still worked, so the rule verdicts are unaffected — but the live config was **not** re-read, and could have changed since. |
 
