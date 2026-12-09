@@ -14,8 +14,9 @@ set -u
 
 LABEL="${LABEL:-$(hostname)}"
 # No built-in defaults. A value written into the source is published the moment
-# the repository is, which is exactly how "public" and "lab12345" ended up in
-# history and on live hosts. Refuse to start rather than invent one.
+# the repository is, which is how the previous community and the previous root
+# password ended up in history and on live hosts. Refuse to start rather than
+# invent one.
 COMMUNITY="${SNMP_COMMUNITY:?SNMP_COMMUNITY must be set}"
 NET="${SNMP_NET:-192.168.23.0/24}"
 ROOT_PW="${ROOT_PW:?ROOT_PW must be set}"
