@@ -80,14 +80,15 @@
       ansible.builtin.copy:
         content: |
           # SNMP Configuration
-          # Community is a variable so it is not fixed in source. Override with
+          # The community has NO default on purpose. It used to fall back to
+          # "public", which meant a run that forgot the variable quietly
+          # deployed the one community everybody guesses - and the dashboard's
+          # poller had the same fallback, so nothing ever complained. Supply it:
           #   -e snmp_community=<value>
-          # or set it per host in host_vars. The default is deliberately the
-          # well-known "public" so the lab matches the dashboard's seeded
-          # snmp_version '2c'; it is NOT suitable for any shared network.
+          # or set it per host in host_vars (keep that file out of the repo).
           # v2c sends the community in clear text on every request. For anything
           # beyond an isolated lab, use v3 with auth and priv instead.
-          rocommunity {{ snmp_community | default('public') }} {{ snmp_allowed_net | default('192.168.23.0/24') }}
+          rocommunity {{ snmp_community }} {{ snmp_allowed_net | default('192.168.23.0/24') }}
           syslocation "{{ snmp_location | default('Data Center') }}"
           syscontact {{ snmp_contact | default('admin@example.invalid') }}
           agentaddress udp:161
@@ -163,7 +164,7 @@
     # red while `rc-service snmpd status` said "started".
     - name: Verify snmpd answers the dashboard's community
       ansible.builtin.shell: |
-        timeout 8 snmpget -v2c -c "{{ snmp_community | default('public') }}" \
+        timeout 8 snmpget -v2c -c "{{ snmp_community }}" \
           -t 5 -r 1 "{{ ansible_host }}" 1.3.6.1.2.1.1.1.0 2>&1
       delegate_to: localhost
       register: snmp_answer

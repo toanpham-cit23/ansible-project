@@ -46,10 +46,15 @@ GATEWAY = os.environ.get("SIM_GATEWAY", "192.168.23.1")
 IPRANGE = os.environ.get("SIM_IPRANGE", "192.168.23.144/28")
 DASHBOARD = os.environ.get("SIM_DASHBOARD", "http://127.0.0.1:8080")
 ENVFILE = os.environ.get("SIM_ENVFILE", "/root/lab/.env")
-# Lab-only credential, the same on every simulated host. Not a secret: these
-# containers exist to be broken on purpose.
+# These containers exist to be broken on purpose, but the password is still not
+# published: a literal here ships with the repository and gets reused on hosts
+# that are not throwaway. Callers must supply it.
 DEV_USER = os.environ.get("SIM_DEV_USER", "root")
-DEV_PASS = os.environ.get("SIM_DEV_PASS", "lab12345")
+try:
+    DEV_PASS = os.environ["SIM_DEV_PASS"]
+except KeyError:
+    raise SystemExit("SIM_DEV_PASS must be set; there is no built-in default "
+                     "(see SECURITY.md)")
 ROUTERS = os.environ.get("SIM_ROUTERS", "192.168.23.11 192.168.23.12 192.168.23.13").split()
 
 # slug, friendly name, designed VLAN, MAC, address. Must match LAB.hosts in

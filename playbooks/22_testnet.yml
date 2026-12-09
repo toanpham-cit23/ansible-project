@@ -31,10 +31,13 @@
     lab_dir: /root/lab
     testnet_src: "{{ playbook_dir }}/../files/lab/testnet"
     testnet_dir: "{{ lab_dir }}/docker/testnet"
-    # Lab-only credential. Not a real secret: every device in this network is
-    # a throwaway simulator, and it is deliberately the same on all of them.
+    # No defaults. Both are required, e.g.
+    #   ansible-playbook playbooks/22_testnet.yml \
+    #     -e sim_device_pass=... -e sim_snmp_community=...
+    # The same values reach the container's root password and SNMP community
+    # and the dashboard's stored credential, so they cannot drift apart.
     device_user: labuser
-    device_pass: lab12345
+    device_pass: "{{ sim_device_pass }}"
 
   tasks:
     - name: Install the test network script on the controller
@@ -45,7 +48,11 @@
 
     - name: Create the three test devices
       ansible.builtin.shell: "{{ testnet_dir }}/testnet.sh up"
+      environment:
+        DEV_PASS: "{{ device_pass }}"
+        SNMP_COMMUNITY: "{{ sim_snmp_community }}"
       register: testnet_up
+      no_log: true
       changed_when: "'up:' in testnet_up.stdout"
 
     - name: Show the devices that came up

@@ -98,7 +98,8 @@ case "${1:-status}" in
       # the container id docker assigns.
       docker run -d --name "$name" --network "$NET" --ip "$ip" \
         --restart unless-stopped \
-        -e LABEL="$name" -e ROOT_PW="${DEV_PASS:-lab12345}" \
+        -e LABEL="$name" -e ROOT_PW="${DEV_PASS:?DEV_PASS must be set}" \
+        -e SNMP_COMMUNITY="${SNMP_COMMUNITY:?SNMP_COMMUNITY must be set}" \
         -e ROUTERS="${ROUTERS:-192.168.23.11 192.168.23.12 192.168.23.13}" \
         -e PEER="${PEER:-192.168.23.11}" \
         "$SIM_IMAGE" >/dev/null

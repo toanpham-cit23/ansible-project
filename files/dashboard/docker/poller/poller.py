@@ -193,7 +193,14 @@ def auth(d):
         if d["snmp_v3_level"] == "authPriv":
             a += ["-x", "AES", "-X", decrypt(d["snmp_v3_priv_enc"]) or ""]
         return a
-    return ["-v2c", "-c", decrypt(d["snmp_community_enc"]) or "public"]
+    # No community stored means we do not know the credential. This used to
+    # fall back to "public", which is why a device nobody had configured kept
+    # answering on the well-known community and nobody noticed: the poller was
+    # supplying the default itself. Return None and let the caller report it.
+    comm = decrypt(d["snmp_community_enc"]) or ""
+    if not comm:
+        return None
+    return ["-v2c", "-c", comm]
 
 
 def get(host, args, oid, timeout=2):
@@ -1338,6 +1345,14 @@ def probe_device(c, d):
                 ifn, None, "up", "local", [])
 
     args = auth(d)
+    if args is None:
+        # No SNMP credential on file. Report it as such rather than inventing
+        # one; ICMP still tells us whether the host is alive, and the dashboard
+        # shows this as "reachable, unmonitored" instead of a silent success on
+        # a default community.
+        alive, _ = icmp_alive(d["mgmt_ip"])
+        return (d, "down", {}, None, None, None,
+                "up" if alive else "down", "no-snmp-credential", [])
     t0 = time.time()
     up = get(d["mgmt_ip"], args, O_UPTIME)
     rtt = int((time.time() - t0) * 1000) if up else None

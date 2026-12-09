@@ -40,14 +40,18 @@ def enc(text):
     n = os.urandom(12)
     return n + AESGCM(key).encrypt(n, text.encode(), None)
 
-# Device credentials come from the environment, not from this file. DEV_PW_<id>
-# overrides a device; the fallback keeps the lab script working out of the box
-# without embedding a literal that would ship with the repository.
-#   DEV_PW_1=r1 DEV_PW_10=alpinelinux ./setup.sh
-DEFAULT_DEV_PW = os.environ.get('DEV_PW_DEFAULT', 'alpine')
+# Device credentials come from the environment, not from this file. Every
+# seeded device must be given an explicit password: a built-in default here
+# would be published with the repository the moment it is committed, which is
+# exactly how the previous defaults reached a public history and live hosts.
+#   DEV_PW_1=... DEV_PW_2=... DEV_PW_3=... DEV_PW_10=... ./setup.sh
 for dev in (1, 2, 3, 10):
-    pw = os.environ.get(f'DEV_PW_{dev}', DEFAULT_DEV_PW)
-    c.execute('UPDATE devices SET password_enc=? WHERE id=?', (enc(pw), dev))
+    key = f'DEV_PW_{dev}'
+    if key not in os.environ:
+        raise SystemExit(
+            f'{key} must be set - there is no default (see SECURITY.md)')
+    c.execute('UPDATE devices SET password_enc=? WHERE id=?',
+              (enc(os.environ[key]), dev))
 c.commit()
 c.close()
 print('db ready')
