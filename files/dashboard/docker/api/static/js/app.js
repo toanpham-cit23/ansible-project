@@ -1934,7 +1934,7 @@ const views = {
         <div class="panel op">
           <div class="p-title">Trust &amp; access</div>
           ${kv('Public access', 'Pangolin · :443', 'ok')}
-          ${isRetired(duck) ? kv('DuckDNS', 'retired') : kv('DuckDNS', duck.ok ? duck.domain + ' · ' + duck.public_ip : duck.state, duck.ok ? 'ok' : 'err')}
+          ${isRetired(duck) ? '' : kv('DuckDNS', duck.ok ? duck.domain + ' · ' + duck.public_ip : duck.state, duck.ok ? 'ok' : 'err')}
           ${kv('HTTPS', tls.ok ? 'issued · ' + String(tls.expires || '') : tls.state, tls.ok ? 'ok' : 'err')}
           ${kv('Firewall', fw.state, fw.state === 'active' ? 'ok' : 'err')}
           ${kv('Rollback guard', fw.deadline ? 'armed' : (fw.state === 'active' ? 'confirmed' : 'idle'))}
@@ -3386,12 +3386,17 @@ async function renderStatusbar() {
     : (expParts.length >= 4 ? `${expParts[0]} ${expParts[1]} ${expParts[3]}` : expRaw);
   // The chips live in their own row so they can wrap without pushing the
   // Telegram button onto a line of its own (see .statusbar in app.css).
+  // A retired service is not a status: DuckDNS and the Cloudflare tunnel were
+  // decommissioned when Pangolin took over :443, and a chip that only ever
+  // says "retired" is a permanent grey row that tells nobody anything. They
+  // are dropped from the strip; if either is ever turned back on, the chip
+  // reappears on its own because this is a state test, not a deletion.
   const chips = [
-    sbItem('DuckDNS', duckOk, retired(duck) ? 'retired' : (duck.ok ? (duck.public_ip || duck.state) : (duck.state || 'unknown')), duck.message),
+    retired(duck) ? '' : sbItem('DuckDNS', duckOk, duck.ok ? (duck.public_ip || duck.state) : (duck.state || 'unknown'), duck.message),
     sbItem('HTTPS', tlsOk, tls.ok ? 'valid to ' + expiry : (tls.state || 'not issued'), tls.message),
     sbItem('Firewall', fwOk, fw.state || 'unknown', fw.message),
-    sbItem('Tunnel', retired(tun) ? null : (tun.ok === true ? true : (tun.state === 'down' ? false : null)),
-      retired(tun) ? 'retired' : (tun.ok ? 'connected' : (tun.state || 'unknown')), tun.url || tun.message),
+    retired(tun) ? '' : sbItem('Tunnel', tun.ok === true ? true : (tun.state === 'down' ? false : null),
+      tun.ok ? 'connected' : (tun.state || 'unknown'), tun.url || tun.message),
     sbItem('SQLite', true, d.db_size || '—', 'Database file size on the controller'),
     sbItem('Backups', bk.ok === true ? true : null, bk.last_snapshot || 'none', bk.message),
     sbItem('Next clearance', true, d.next_clearance || '—', '1 Jan / 1 Jul at 03:00 UTC'),
