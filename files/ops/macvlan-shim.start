@@ -1,0 +1,37 @@
+#!/bin/sh
+# Recreate the host-side macvlan shim at boot.
+#
+# The simulated PCs live on the `lab-users` macvlan network, which hangs off
+# eth0. A macvlan child is a *sibling* of the parent NIC, not a child of it:
+# the controller cannot reach the containers it hosts, because the frame goes
+# out of eth0, the destination MAC belongs to the child, and it never comes
+# back. ARP stays INCOMPLETE, ping fails, and the dashboard draws six hosts
+# as an outage while the routers' ARP tables still call them online.
+#
+# The fix is a second macvlan interface on the same parent in bridge mode:
+# traffic to a child leaves by it and arrives normally. `simctl.py up` creates
+# it, but nothing re-created it after the last reboot, so the lab came back
+# monitored-but-unreachable.
+#
+# Install: cp to /etc/local.d/macvlan-shim.start, chmod +x, rc-update add local
+# (the `local` service runs every /etc/local.d/*.start at boot).
+
+SHIM=mvl0
+PARENT=eth0
+SHIM_IP=192.168.23.200/32
+RANGE=192.168.23.144/28
+
+# Idempotent: each step is checked, so a half-configured shim is repaired
+# rather than skipped.
+ip link show "$SHIM" >/dev/null 2>&1 ||
+	ip link add "$SHIM" link "$PARENT" type macvlan mode bridge || exit 0
+
+ip addr show "$SHIM" 2>/dev/null | grep -q "${SHIM_IP%/*}" ||
+	ip addr add "$SHIM_IP" dev "$SHIM"
+
+ip link set "$SHIM" up
+
+ip route show | grep -q "$RANGE dev $SHIM" ||
+	ip route add "$RANGE" dev "$SHIM"
+
+logger -t macvlan-shim "shim ready: $SHIM $SHIM_IP -> $RANGE"
