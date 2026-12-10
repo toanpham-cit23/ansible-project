@@ -249,7 +249,6 @@ async function boot() {
   $('#view').addEventListener('input', onInput);
   $('#view').addEventListener('keydown', onKey);
   $('#view').addEventListener('focusout', onFocusOut);
-  $('#view').addEventListener('wheel', onWheel, { passive: false });
   $('#view').addEventListener('click', onTopoClick);
   window.addEventListener('hashchange', route);
   route();
@@ -937,18 +936,94 @@ function onKey(e) {
   }
 }
 
-function onWheel(e) {
-  if (!e.target.closest('.topo-box')) return;
-  e.preventDefault();
-  state.zoom = Math.min(2.4, Math.max(0.5, state.zoom + (e.deltaY < 0 ? 0.1 : -0.1)));
-  applyZoom();
+// The topology is panned by dragging it, and scaled only by the +/− buttons.
+// A wheel that zooms under the cursor is impossible to undo precisely and it
+// hijacks the page scroll, so the wheel is left alone.
+//
+// Panning is done by moving the box's scroll offsets rather than by applying a
+// transform. That is deliberate: scrollLeft/scrollTop are clamped by the
+// browser to the scrollable range, so the drawing physically cannot be dragged
+// out of the frame and lost. A transform would need the same clamp written by
+// hand, and getting it wrong is exactly the failure this replaces.
+function topoSync(box) {
+  if (!box) return;
+  box.classList.toggle('pannable',
+    box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1);
+}
+
+function initTopoPan(box) {
+  if (!box) return;
+  topoSync(box);
+  if (box.dataset.pan) return;          // listeners are bound once per box
+  box.dataset.pan = '1';
+
+  let id = null, sx = 0, sy = 0, sl = 0, st = 0, down = null;
+
+  box.addEventListener('pointerdown', (e) => {
+    // Remembered for every pointer type, not just the ones we pan: the click
+    // guard below compares the click against this point, so a tap and a drag
+    // are told apart by distance rather than by a flag that can go stale.
+    down = { x: e.clientX, y: e.clientY };
+    // Touch already pans natively and does it better (momentum, two-finger
+    // zoom); this only has to fix the mouse.
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    if (!box.classList.contains('pannable')) return;
+    id = e.pointerId;
+    sx = e.clientX; sy = e.clientY;
+    sl = box.scrollLeft; st = box.scrollTop;
+    box.setPointerCapture(id);
+    box.classList.add('dragging');
+  });
+
+  box.addEventListener('pointermove', (e) => {
+    if (id === null || e.pointerId !== id) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    box.scrollLeft = sl - dx;
+    box.scrollTop = st - dy;
+  });
+
+  const end = (e) => {
+    if (id === null || e.pointerId !== id) return;
+    if (box.hasPointerCapture(e.pointerId)) box.releasePointerCapture(e.pointerId);
+    id = null;
+    box.classList.remove('dragging');
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+
+  // A drag must not also register as a click on whatever node it ended over,
+  // or panning past a PC would silently trace its route. Capture phase, so it
+  // runs before the delegated handler on #view.
+  box.addEventListener('click', (e) => {
+    const from = down;
+    down = null;
+    if (!from) return;
+    if (Math.abs(e.clientX - from.x) + Math.abs(e.clientY - from.y) > 4) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  if (window.ResizeObserver) new ResizeObserver(() => topoSync(box)).observe(box);
 }
 
 function applyZoom() {
-  const svg = document.querySelector('.topo-box svg');
+  const box = document.querySelector('.topo-box');
+  const svg = box && box.querySelector('svg');
   const lbl = document.querySelector('[data-zlabel]');
+  // Keep the point at the centre of the frame centred while scaling, otherwise
+  // zooming in throws you to the top-left corner every time.
+  const cx = box && box.scrollWidth > box.clientWidth
+    ? (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth : 0.5;
+  const cy = box && box.scrollHeight > box.clientHeight
+    ? (box.scrollTop + box.clientHeight / 2) / box.scrollHeight : 0.5;
   if (svg) svg.style.width = (state.zoom * 100) + '%';
   if (lbl) lbl.textContent = Math.round(state.zoom * 100) + '%';
+  if (box) {
+    topoSync(box);
+    box.scrollLeft = cx * box.scrollWidth - box.clientWidth / 2;
+    box.scrollTop = cy * box.scrollHeight - box.clientHeight / 2;
+  }
 }
 
 
@@ -1860,7 +1935,7 @@ const views = {
           <div class="p-title">Trust &amp; access</div>
           ${kv('Public access', 'Pangolin · :443', 'ok')}
           ${isRetired(duck) ? kv('DuckDNS', 'retired') : kv('DuckDNS', duck.ok ? duck.domain + ' · ' + duck.public_ip : duck.state, duck.ok ? 'ok' : 'err')}
-          ${kv('HTTPS', tls.ok ? 'issued · ' + String(tls.expires || '').slice(0, 22) : tls.state, tls.ok ? 'ok' : 'err')}
+          ${kv('HTTPS', tls.ok ? 'issued · ' + String(tls.expires || '') : tls.state, tls.ok ? 'ok' : 'err')}
           ${kv('Firewall', fw.state, fw.state === 'active' ? 'ok' : 'err')}
           ${kv('Rollback guard', fw.deadline ? 'armed' : (fw.state === 'active' ? 'confirmed' : 'idle'))}
           ${kv('SQLite', ops.db_size)}
@@ -2081,6 +2156,7 @@ const views = {
 
     const box = $('.topo-box');
     if (box) { box.scrollLeft = scroll[0]; box.scrollTop = scroll[1]; }
+    initTopoPan(box);
     if (state.topoFocus) focusPath(state.topoFocus, true);
   },
 
@@ -3286,7 +3362,7 @@ async function renderStatusbar() {
       api.get('/api/telegram/status').catch(() => ({})),
     ]);
   } catch (err) {
-    el.innerHTML = '<span class="sb-item err"><i></i>Operations status unavailable</span>';
+    el.innerHTML = '<div class="sb-chips"><span class="sb-item err"><i></i>Operations status unavailable</span></div>';
     return;
   }
   tg = tg || {};
@@ -3300,8 +3376,17 @@ async function renderStatusbar() {
   const tlsOk = tls.ok === true ? true : (tls.state === 'unconfigured' ? null : false);
   const fwOk = fw.state === 'active' ? true
     : (fw.state === 'pending' || fw.state === 'inactive' || fw.state === 'rolled_back' ? null : false);
-  const expiry = tls.expires ? String(tls.expires).slice(4, 16) : 'trusted';
-  el.innerHTML = [
+  // "Feb  5 17:01:36 2027 GMT+0700" is what the status file holds. A bare
+  // slice(4, 16) used to cut the timezone in half ("...2027 G") in the panel
+  // and leave the chip with a month-less "valid to 5 17:01:36". Both now show
+  // a date a person can read.
+  const expRaw = String(tls.expires || '').replace(/\s+/g, ' ').trim();
+  const expParts = expRaw.split(' ');
+  const expiry = !expRaw ? 'trusted'
+    : (expParts.length >= 4 ? `${expParts[0]} ${expParts[1]} ${expParts[3]}` : expRaw);
+  // The chips live in their own row so they can wrap without pushing the
+  // Telegram button onto a line of its own (see .statusbar in app.css).
+  const chips = [
     sbItem('DuckDNS', duckOk, retired(duck) ? 'retired' : (duck.ok ? (duck.public_ip || duck.state) : (duck.state || 'unknown')), duck.message),
     sbItem('HTTPS', tlsOk, tls.ok ? 'valid to ' + expiry : (tls.state || 'not issued'), tls.message),
     sbItem('Firewall', fwOk, fw.state || 'unknown', fw.message),
@@ -3310,13 +3395,14 @@ async function renderStatusbar() {
     sbItem('SQLite', true, d.db_size || '—', 'Database file size on the controller'),
     sbItem('Backups', bk.ok === true ? true : null, bk.last_snapshot || 'none', bk.message),
     sbItem('Next clearance', true, d.next_clearance || '—', '1 Jan / 1 Jul at 03:00 UTC'),
-    // Top-right is now the group invitation, not a per-user login. Joining the
-    // group is what makes the bot able to reach a person; the per-user link
-    // only recorded a username, which the roster no longer asks for.
-    `<a class="sb-tg" href="https://t.me/+RJDUhlPh_GQ2MTRl" target="_blank"
-        rel="noopener noreferrer" title="Tham gia nhóm Telegram của team">
-        Join Telegram group</a>`,
   ].join('');
+  // Top-right is now the group invitation, not a per-user login. Joining the
+  // group is what makes the bot able to reach a person; the per-user link
+  // only recorded a username, which the roster no longer asks for.
+  el.innerHTML = `<div class="sb-chips">${chips}</div>`
+    + `<a class="sb-tg" href="https://t.me/+RJDUhlPh_GQ2MTRl" target="_blank"
+        rel="noopener noreferrer" title="Tham gia nhóm Telegram của team">
+        Join Telegram group</a>`;
 }
 
 // ---------------------------------------------------- compliance device panel

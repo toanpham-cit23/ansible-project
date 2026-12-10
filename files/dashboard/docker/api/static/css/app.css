@@ -3,6 +3,11 @@
   --ink: #e4e5e7; --muted: #9aa0a6; --accent: #5794f2;
   --ok: #73bf69; --warn: #fade2a; --err: #f2495c;
   --side-w: 208px; --side-c: 56px;
+  /* One shape scale for every surface. Cards, inputs and buttons had three
+     unrelated radii (3 / 4 / 6 px) and no depth at all, which is what made the
+     page read as flat HTML rather than a product. */
+  --r-card: 10px; --r-ctl: 7px;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .34), 0 1px 1px rgba(0, 0, 0, .18);
 }
 [data-theme="light"] {
   --bg: #f4f5f7; --panel: #ffffff; --panel2: #f7f8fa; --line: #e2e5e9;
@@ -11,12 +16,17 @@
      unreadable as 12 px warning text. #8a6508 is 5.3:1 and is already the
      colour the light-theme warning chips use, so the two now agree. */
   --ok: #1e7b34; --warn: #8a6508; --err: #b3261e;
+  /* A black shadow reads as dirt on a white surface; this one is a soft lift. */
+  --shadow: 0 1px 2px rgba(16, 24, 40, .07), 0 1px 1px rgba(16, 24, 40, .04);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; }
 body {
   font: 15px/1.55 "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
   background: var(--bg); color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 .muted { color: var(--muted); }
 .err { color: var(--err); }
@@ -38,14 +48,50 @@ body {
    underline above. */
 #view a.act, #view a.btn { text-decoration: none; }
 
-.login-body { display: grid; place-items: center; min-height: 100vh; }
-.login-card { width: 360px; padding: 30px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
-.login-card h1 { font-size: 22px; font-weight: 600; }
-.login-card p { color: var(--muted); font-size: 13.5px; margin-bottom: 18px; }
-.login-card form { display: grid; gap: 8px; }
-.login-card label { font-size: 12.5px; color: var(--muted); }
-.login-card input { padding: 10px 11px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-size: 14.5px; }
-.login-card button { margin-top: 9px; padding: 10px; background: var(--accent); color: #fff; border: 0; border-radius: 4px; font-size: 14.5px; cursor: pointer; }
+.login-body {
+  display: grid; place-items: center; min-height: 100vh; padding: 24px;
+  /* A single pool of accent light behind the card. Flat --bg left the card
+     floating in a void; this gives the page a focal point with no image to
+     maintain and no gradient stops that break in one theme. */
+  background:
+    radial-gradient(720px 420px at 50% -8%,
+      color-mix(in srgb, var(--accent) 15%, transparent), transparent 72%),
+    var(--bg);
+}
+.login-card {
+  width: 100%; max-width: 392px; padding: 32px 32px 28px;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .2);
+}
+.login-card .mark {
+  width: 40px; height: 40px; margin-bottom: 16px;
+  display: grid; place-items: center;
+  border-radius: 11px; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+}
+.login-card .mark svg { width: 22px; height: 22px; display: block; }
+.login-card h1 { font-size: 21px; font-weight: 650; letter-spacing: -.01em; }
+.login-card p { color: var(--muted); font-size: 13.5px; margin: 5px 0 22px; }
+.login-card form { display: grid; gap: 7px; }
+.login-card label { font-size: 12px; color: var(--muted); letter-spacing: .02em; margin-top: 5px; }
+.login-card input {
+  padding: 11px 12px; background: var(--bg); border: 1px solid var(--line);
+  border-radius: var(--r-ctl); color: var(--ink);
+  font: inherit; font-size: 14.5px;
+}
+.login-card input:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.login-card button {
+  margin-top: 13px; padding: 11px; background: var(--accent); color: #fff;
+  border: 0; border-radius: var(--r-ctl); font: inherit; font-size: 14.5px;
+  font-weight: 600; cursor: pointer;
+}
+.login-card button:hover { filter: brightness(1.07); }
+.login-card #err { margin: 2px 0 0; font-size: 13px; }
 
 /* shell — sidebar frozen while the content scrolls */
 .shell { display: flex; align-items: flex-start; }
@@ -62,12 +108,18 @@ body {
 .toggle { height: 36px; margin: 0 9px 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 4px; cursor: pointer; font-size: 15px; }
 .side nav { display: flex; flex-direction: column; gap: 3px; padding: 4px 9px; flex: 1; overflow-y: auto; }
 .side nav a, .logout {
-  display: flex; align-items: center; gap: 11px; padding: 9px 11px; border-radius: 4px;
+  display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: var(--r-ctl);
   color: var(--ink); text-decoration: none; font-size: 14.5px; border: 0; background: transparent;
   cursor: pointer; width: 100%; white-space: nowrap;
 }
 .side nav a:hover, .logout:hover { background: var(--panel2); }
-.side nav a.active { background: var(--panel2); color: var(--accent); }
+/* The active row gets a rail on the leading edge as well as the tint: on a
+   dark panel the tint alone is a 1.1:1 difference and easy to miss. */
+.side nav a.active {
+  background: var(--panel2); color: var(--accent);
+  border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
 /* Compliance is an audit section, not a live-monitoring link. Keep it visually
    separate so the two kinds of information are not confused. */
 .side nav .nav-sep {
@@ -80,23 +132,49 @@ body {
 .ico { width: 18px; text-align: center; color: var(--muted); font-size: 14px; }
 .logout { color: var(--err); margin: 9px; }
 
-.main { flex: 1; min-width: 0; padding: 0 20px 40px; }
-.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
-.top h1 { font-size: 19px; font-weight: 500; }
-.ranges { display: flex; gap: 4px; flex-wrap: wrap; }
-.ranges button { padding: 4px 10px; font-size: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 3px; cursor: pointer; }
-.ranges button.on { border-color: var(--accent); color: var(--accent); }
+.main { flex: 1; min-width: 0; padding: 0 22px 44px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 0 14px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.top h1 { font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
+/* Time ranges read as one control, not nine boxes: no border until hover or
+   selection, so the header has a single visual object on the right instead of
+   a strip of competing rectangles. */
+.ranges { display: flex; gap: 2px; flex-wrap: wrap; }
+.ranges button {
+  padding: 5px 11px; font: inherit; font-size: 12.5px; font-weight: 500;
+  border: 1px solid transparent; background: transparent; color: var(--muted);
+  border-radius: 999px; cursor: pointer;
+}
+.ranges button:hover { background: var(--panel2); color: var(--ink); }
+.ranges button.on {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+}
 
 /* collapsible sections */
 .section { margin-bottom: 10px; }
-.sec { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; font-size: 15px; font-weight: 500; cursor: pointer; user-select: none; }
-.sec .chev { color: var(--muted); font-size: 12px; transition: transform 120ms ease; display: inline-block; }
+/* A section heading is a label, not a sentence: small caps, wide tracking and
+   a hairline running to the right edge. At 15 px it read as body copy and the
+   chevron looked like a stray bullet in front of it. */
+.sec {
+  display: flex; align-items: center; gap: 9px; margin: 18px 0 8px; padding: 4px 0;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--muted); cursor: pointer; user-select: none;
+}
+.sec::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--line); }
+.sec .chev { color: var(--muted); font-size: 9px; opacity: .85; transition: transform 120ms ease; display: inline-block; }
+.sec:hover { color: var(--ink); }
 .section.closed .chev { transform: rotate(-90deg); }
 .section.closed .sec-body { display: none; }
 
-.grid { display: grid; gap: 9px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.grid3 { display: grid; gap: 9px; grid-template-columns: repeat(3, 1fr); }
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 12px 14px; min-width: 0; }
+/* `align-items: start` matters: with the default stretch a short card is
+   inflated to the height of its tallest neighbour, which is how "Signed in as"
+   became a 130 px box holding one line, and the dashboard's Backup panel grew
+   a hole under its button. Cards hug their content; a ragged bottom edge is
+   honest, a void inside a border is not. */
+.grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+.grid3 { display: grid; gap: 10px; grid-template-columns: repeat(3, 1fr); align-items: start; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 13px 15px; min-width: 0; box-shadow: var(--shadow); }
 .panel .p-title { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 5px; }
 .panel .p-big { font-size: 34px; font-weight: 500; text-align: center; padding: 16px 0; }
 .panel.ok { background: var(--ok); border-color: var(--ok); }
@@ -151,7 +229,7 @@ canvas.chart { width: 100%; height: 156px; display: block; cursor: crosshair; }
 
 /* compact device cards */
 .dev-grid { display: grid; gap: 9px; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); }
-.dev-card { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 10px 12px; }
+.dev-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 11px 13px; box-shadow: var(--shadow); }
 .dev-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .dev-head b { font-size: 14.5px; font-weight: 500; }
 canvas.mini { width: 100%; height: 62px; display: block; margin: 6px 0 4px; cursor: crosshair; }
@@ -164,9 +242,10 @@ canvas.mini { width: 100%; height: 62px; display: block; margin: 6px 0 4px; curs
 .dev-nohealth { font-size: 12px; color: var(--muted); padding: 9px 0 4px; }
 
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-th { text-align: left; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 500; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+th { text-align: left; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 10px 10px; border-bottom: 1px solid var(--line); }
 td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 tbody tr:hover td { background: var(--panel2); }
+tbody tr:last-child td { border-bottom: 0; }
 .pill { display: inline-block; padding: 2px 9px; border-radius: 9px; font-size: 11.5px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .pill.up { color: var(--ok); border-color: var(--ok); }
 .pill.down { color: var(--err); border-color: var(--err); }
@@ -178,7 +257,7 @@ tbody tr:hover td { background: var(--panel2); }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 input, select {
   padding: 7px 9px; background: var(--bg); border: 1px solid var(--line);
-  border-radius: 3px; color: var(--ink); font-size: 14px; font-family: inherit;
+  border-radius: var(--r-ctl); color: var(--ink); font-size: 14px; font-family: inherit;
 }
 input:focus, select:focus { outline: none; border-color: var(--accent); }
 /* Keyboard focus was invisible: inputs only recoloured their border and
@@ -189,7 +268,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 3px;
+  border-radius: var(--r-ctl);
 }
 /* The sidebar sits on --panel, where an accent ring alone is low contrast. */
 .side a:focus-visible, .side button:focus-visible {
@@ -203,7 +282,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
   }
 }
 input.dirty { border-color: var(--accent); }
-button.act { padding: 7px 13px; background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 3px; cursor: pointer; font-size: 13.5px; }
+button.act { padding: 7px 13px; background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: var(--r-ctl); cursor: pointer; font-size: 13.5px; }
 button.act:hover { border-color: var(--accent); color: var(--accent); }
 button.act.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.act.primary:hover { opacity: .9; color: #fff; }
@@ -235,7 +314,7 @@ button.act:disabled { opacity: .45; cursor: default; }
 }
 tr.cut td { background: rgba(242, 73, 92, .05); }
 tr.cut td:first-child { box-shadow: inset 3px 0 0 var(--err); }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 16px; box-shadow: var(--shadow); }
 .card .k { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(10px); background: var(--panel2); border: 1px solid var(--line); color: var(--ink); padding: 9px 17px; border-radius: 4px; font-size: 13.5px; opacity: 0; pointer-events: none; transition: opacity 130ms ease, transform 130ms ease; z-index: 70; }
@@ -243,7 +322,22 @@ tr.cut td:first-child { box-shadow: inset 3px 0 0 var(--err); }
 .toast.bad { border-color: var(--err); color: var(--err); }
 
 /* topology */
-.topo-box { overflow: auto; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); }
+/* The diagram is a pan canvas, not a long page: it keeps a fixed frame and the
+   drawing moves inside it. `overscroll-behavior: contain` stops a horizontal
+   drag at the edge from turning into browser back-navigation. */
+.topo-box {
+  overflow: auto;
+  border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel);
+  max-height: min(74vh, 780px);
+  overscroll-behavior: contain;
+}
+/* Only claim the grab cursor when there is something to drag, otherwise the
+   diagram looks pannable at 100% and then does nothing. */
+.topo-box.pannable { cursor: grab; }
+.topo-box.dragging { cursor: grabbing; user-select: none; }
+/* While dragging, the drawing must not swallow the pointer: node hover states
+   and "click a PC to trace its route" would fight the pan. */
+.topo-box.dragging svg { pointer-events: none; }
 .topo-box svg { display: block; }
 .topo-link { stroke: var(--line); stroke-width: 1.6; fill: none; }
 .topo-flow { stroke: var(--accent); stroke-width: 1.8; fill: none; stroke-dasharray: 6 10; animation: flow 1.1s linear infinite; }
@@ -617,14 +711,26 @@ input.lease-name:focus { border-style: solid; border-color: var(--accent); outli
 
 /* ---- v26: system health bar, operations widgets, node telemetry ---- */
 .statusbar {
-  display: flex; flex-wrap: wrap; gap: 7px; align-items: center;
-  margin: 0 0 11px; padding: 7px 10px;
-  border: 1px solid var(--line); border-radius: 5px; background: var(--panel);
+  /* Two zones: the chips may wrap freely, the Telegram button stays pinned to
+     the right and centred. As a single wrapping flex row the button dropped to
+     a second line of its own at 1440 px, which read as a layout accident. */
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: 8px 12px;
+  margin: 0 0 12px; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel);
   font-size: 12px; color: var(--muted);
 }
-.sb-item { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 7px;
-  border-right: 1px solid var(--line); white-space: nowrap; }
-.sb-item:last-of-type { border-right: 0; }
+.sb-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+/* Individual chips instead of one strip divided by hairlines: each status is a
+   self-contained reading, so a wrapped line still looks deliberate. */
+.sb-item {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--panel2);
+  white-space: nowrap;
+  /* Never shrink: the chip wraps to the next line instead of clipping its own
+     text, which is what turned "2027 GMT" into "2027 G". */
+  flex: 0 0 auto;
+}
 .sb-item i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
 .sb-item.ok i { background: var(--ok); }
 .sb-item.err i { background: var(--err); }
@@ -633,14 +739,23 @@ input.lease-name:focus { border-style: solid; border-color: var(--accent); outli
    by a Telegram login button available to every signed-in user; the admin-only
    Bot Token stays in Settings (runbook 4.1d / 4.1c). */
 .sb-tg {
-  margin-left: auto; padding: 4px 11px; border-radius: 4px;
+  padding: 5px 12px; border-radius: 999px;
   border: 1px solid var(--accent); background: transparent;
   color: var(--accent); font: inherit; font-size: 12px; font-weight: 600;
   white-space: nowrap; cursor: pointer;
 }
-.sb-tg:hover { background: var(--panel2); }
+.sb-tg:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+/* On a phone the strip is a column: a chip wider than 390 px minus padding
+   cannot shrink (flex: 0 0 auto keeps its text intact) and would spill out of
+   the frame. Stacked, each chip gets the full width and wraps its own text. */
+@media (max-width: 700px) {
+  .statusbar { grid-template-columns: minmax(0, 1fr); }
+  .sb-chips { flex-direction: column; align-items: stretch; }
+  .sb-item { white-space: normal; }
+  .sb-tg { justify-self: start; }
+}
 
-.op-grid { display: grid; gap: 9px; grid-template-columns: repeat(auto-fit, minmax(268px, 1fr)); }
+.op-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(268px, 1fr)); align-items: start; }
 /* Four 278 px cards put the Node telemetry table (307 px) inside a 251 px
    content box: the Uptime column was clipped and the card grew a scrollbar.
    Two columns give every card ~566 px, which fits the table and also stops

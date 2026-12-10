@@ -1548,7 +1548,24 @@ func main() {
 	}
 	mux.HandleFunc("GET /{$}", noStore("index.html"))
 	mux.HandleFunc("GET /app", noStore("app.html"))
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))))
+	// Static assets carry a ?v= cache-buster, so the versioned ones can be
+	// cached hard - a reload then costs nothing. Without an explicit header the
+	// browser falls back to heuristic freshness, which is how a page kept
+	// pointing at the previous build's CSS and looked like the deploy had done
+	// nothing at all. The unversioned HTML shell is the opposite case: it names
+	// the versions, so it must never be served from cache.
+	fs := http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir)))
+	mux.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Query().Get("v") != "":
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		case strings.HasSuffix(r.URL.Path, ".html"):
+			w.Header().Set("Cache-Control", "no-store, max-age=0")
+		default:
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+		}
+		fs.ServeHTTP(w, r)
+	}))
 
 	// One handler for both listeners.
 	//
